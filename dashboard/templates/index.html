@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>zedx</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&family=Share+Tech+Mono&family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">zedx<span>_</span></div>
+    <div class="stats" id="stats">cpu — · mem — · disk — · jobs —</div>
+    <div class="active-iface">adapter <select id="activeIface"><option value="">—</option></select></div>
+    <div class="scope">⚠ authorized only</div>
+    <a class="logout" href="/logout">logout ({{ user }})</a>
+  </header>
+
+  <!-- ============ top navigation — one full page per tab ============ -->
+  <nav class="topnav" id="topnav"><span class="hint">loading…</span></nav>
+
+  <main class="page">
+
+    <!-- ============ Category view: tool rail + runner + full terminal ============ -->
+    <section id="catView" class="catview" hidden>
+      <div id="deviceBar" class="device-bar" hidden></div>
+      <aside class="tool-rail">
+        <div class="rail-head" id="railHead">Tools</div>
+        <div id="toolRail"></div>
+      </aside>
+      <section class="runner" id="runner">
+        <div id="form" class="cap-form"><div class="hint">Select a tool on the left.</div></div>
+        <div class="console-head">
+          <span id="jobStatus">idle</span>
+          <span class="tabs">
+            <button class="tab sel" data-view="console" onclick="setView('console')">console</button>
+            <button class="tab" data-view="results" onclick="setView('results')">results <span id="resCount"></span></button>
+            <button class="tab" data-view="ai" onclick="setView('ai')">AI</button>
+          </span>
+          <span class="spacer"></span>
+          <button class="mini" id="stopBtn" onclick="stopJob()" disabled>■ stop</button>
+          <button class="mini" id="aiBtn" onclick="runAnalyze()">✦ analyze</button>
+          <button class="mini" onclick="downloadReport('html')">report</button>
+          <button class="mini" onclick="downloadReport('csv')">csv</button>
+          <button class="mini" id="artBtn" onclick="downloadArtifact()" style="display:none">⭳ artifact</button>
+          <button class="mini" onclick="con().textContent=''">clear</button>
+        </div>
+        <pre id="console" class="view"></pre>
+        <div id="results" class="view" hidden></div>
+        <div id="ai" class="view aiout" hidden><div class="hint">Run "analyze" to get an AI summary of this job's findings (set an AI provider + key in Settings).</div></div>
+      </section>
+    </section>
+
+    <!-- ============ Overview — the brief ============ -->
+    <section class="wifimap" id="overviewView" hidden>
+      <div class="wm-head">
+        <b>⊞ Overview</b>
+        <span class="meta">the brief — live state of the box</span>
+        <button class="mini" onclick="loadOverview()" style="margin-left:auto">↻ refresh</button>
+      </div>
+      <div id="ovContent" class="pi-wrap"><div class="hint">loading…</div></div>
+    </section>
+
+    <!-- ============ Interfaces — WiFi adapter manager ============ -->
+    <section class="wifimap" id="ifaceView" hidden>
+      <div class="wm-head">
+        <b>📡 Interfaces</b>
+        <span class="meta">monitor mode · MAC spoof · injection test</span>
+        <button class="mini" onclick="loadInterfaces()" style="margin-left:auto">↻</button>
+      </div>
+      <div id="ifaces" class="pi-wrap">loading…</div>
+    </section>
+
+    <!-- ============ WiFi Live Map ============ -->
+    <section class="wifimap" id="wifiMap" hidden>
+      <div class="wm-head">
+        <b>🗺 WiFi Live Map</b>
+        <select id="wmBand" title="band">
+          <option value="bg">2.4 GHz</option>
+          <option value="a">5 GHz</option>
+          <option value="abg">2.4 + 5</option>
+        </select>
+        <input id="wmChannel" type="number" min="1" placeholder="ch (blank = hop)">
+        <button class="mini" id="wmStart" onclick="wmStart()">▶ scan</button>
+        <button class="mini" id="wmStop" onclick="wmStop()" disabled>■ stop</button>
+        <span id="wmStatus" class="meta">idle</span>
+      </div>
+      <div id="deviceBarMap" class="device-bar" hidden></div>
+      <div class="wm-filter">
+        <input id="wmSearch" placeholder="filter: essid / mac / vendor / channel…" oninput="wmFilterInput()">
+        <label class="wm-chklabel"><input type="checkbox" id="wmOnlyClients" onchange="wmOnlyClientsToggle()"> only APs with clients</label>
+        <button class="mini" onclick="wmSelectAll()">select all</button>
+      </div>
+      <div class="wm-toolbar" id="wmToolbar" hidden>
+        <span id="wmSelCount">0 selected</span>
+        <select id="wmAction"></select>
+        <label class="wm-chklabel" title="deauth only: run until you press stop"><input type="checkbox" id="wmContinuous"> continuous</label>
+        <button class="run danger" id="wmRunBtn" onclick="wmRun()">▶ run on selected</button>
+        <button class="mini" onclick="wmClearSel()">clear</button>
+      </div>
+      <div id="wmTree" class="wm-tree"><div class="hint">Set <b>wlan1</b> to monitor mode in the Interfaces tab, pick it as the active adapter (top bar), then ▶ scan. Access points and the clients connected to each appear here.</div></div>
+    </section>
+
+    <!-- ============ Live Feeds ============ -->
+    <section class="wifimap" id="globeView" hidden>
+      <div class="wm-head">
+        <b>🛰 Live Feeds</b>
+        <button class="mini" onclick="globeLayer('flights')">✈ Flights</button>
+        <button class="mini" onclick="globeLayer('quakes')">🌋 Quakes</button>
+        <button class="mini" onclick="globeLayer('fires')">🔥 Fires</button>
+        <button class="mini" onclick="globeLayer('cameras','uk')">📷 Cams UK</button>
+        <button class="mini" onclick="globeLayer('cameras','us')">📷 Cams US</button>
+        <button class="mini" onclick="globeLayer('events')">🌪 Events</button>
+        <span id="globeStatus" class="meta">pick a feed</span>
+      </div>
+      <div id="globeList" class="wm-tree"><div class="hint">Pick a feed above.</div></div>
+    </section>
+
+    <!-- ============ PI — system management ============ -->
+    <section class="wifimap" id="piView" hidden>
+      <div class="wm-head">
+        <b>⌁ PI</b>
+        <span id="piStatus" class="meta">loading…</span>
+        <label class="wm-chklabel" style="margin-left:auto"><input type="checkbox" id="piAuto" checked onchange="piAutoToggle()"> auto-refresh</label>
+        <button class="mini" onclick="loadPi()">↻</button>
+      </div>
+      <div id="piContent" class="pi-wrap"><div class="hint">loading…</div></div>
+    </section>
+
+    <!-- ============ Shell — interactive root terminal ============ -->
+    <section class="wifimap" id="shellView" hidden>
+      <div class="wm-head">
+        <b>⌨ Shell</b>
+        <span class="meta">live root shell on the Pi (privileged container)</span>
+        <button class="mini" id="shellCopyBtn" onclick="copyShellOutput()" style="margin-left:auto">⧉ copy output</button>
+        <button class="mini" onclick="shellReset()">↻ restart</button>
+      </div>
+      <div id="term" class="term-host"></div>
+    </section>
+
+    <!-- ============ Settings ============ -->
+    <section class="wifimap" id="settingsView" hidden>
+      <div class="wm-head">
+        <b>⚙ Settings</b>
+        <span class="meta">manage the dashboard</span>
+      </div>
+      <div class="pi-wrap">
+        <div id="setContent"><div class="hint">loading…</div></div>
+        <div class="pi-sec"><h3>Authorization Scope</h3>
+          <label class="chk"><input type="checkbox" id="scopeEnabled" onchange="saveScope()">
+            Enforce scope — block attack tools against any target not listed below</label>
+          <div class="scope-grid">
+            <div><label>Allowed CIDRs (one per line)</label>
+              <textarea id="scopeCidrs" onchange="saveScope()" placeholder="192.168.1.0/24"></textarea></div>
+            <div><label>Allowed BSSIDs (one per line)</label>
+              <textarea id="scopeBssids" onchange="saveScope()" placeholder="AA:BB:CC:DD:EE:FF"></textarea></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Assistant — agentic AI chat over the whole dashboard ============ -->
+    <section class="wifimap" id="assistantView" hidden>
+      <div class="wm-head">
+        <b>✦ Assistant</b>
+        <span class="meta" id="asstMeta">provider —</span>
+        <button class="mini" onclick="newChat()" style="margin-left:auto">+ new chat</button>
+      </div>
+      <div class="asst-wrap">
+        <aside class="asst-chats" id="asstChats"><div class="hint">loading…</div></aside>
+        <section class="asst-main">
+          <div class="asst-msgs" id="asstMsgs">
+            <div class="hint">Create or pick a chat. I can see the box's live state, run recon/analysis
+              tools, read job history and results, and search the web. I won't launch attacks — I'll
+              hand those back to you to run from the tab.</div>
+          </div>
+          <div class="asst-input">
+            <textarea id="asstInput" rows="2" onkeydown="asstKey(event)"
+              placeholder="Ask zedx…  e.g. “what's on wlan0 and the LAN?”, “run a quick nmap of 192.168.1.0/24 and summarize”, “search CVEs for dropbear 2022.83”"></textarea>
+            <button class="run" id="asstSend" onclick="sendChat()">send ▸</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============ Wordlists — manage dictionaries for the Crack tools ============ -->
+    <section class="wifimap" id="wordlistView" hidden>
+      <div class="wm-head">
+        <b>📖 Wordlists</b>
+        <span class="meta">dictionaries for cracking — upload, categorise, rename, preview, delete</span>
+        <button class="mini" onclick="loadWordlists()" style="margin-left:auto">↻ refresh</button>
+      </div>
+      <div class="pi-wrap">
+        <div class="pi-sec"><h3>Add a wordlist</h3>
+          <div class="wl-add">
+            <input type="file" id="wlFile">
+            <input type="text" id="wlCat" placeholder="category (e.g. rockyou, custom)" value="custom">
+            <button class="mini" onclick="wlUpload()">⭱ upload</button>
+          </div>
+          <div class="wl-add">
+            <input type="text" id="wlUrl" placeholder="…or fetch by URL — https://…/rockyou.txt">
+            <input type="text" id="wlFetchCat" placeholder="category" value="downloaded">
+            <button class="mini" onclick="wlFetch()">⭳ fetch</button>
+          </div>
+          <div class="hint" id="wlMsg">Uploaded lists are used by the ZIP / RAR / PDF crack tools in the Crack tab.</div>
+        </div>
+        <div id="wlContent"><div class="hint">loading…</div></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

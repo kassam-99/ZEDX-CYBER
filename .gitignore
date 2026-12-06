@@ -1,0 +1,35 @@
+# ---------------- secrets & runtime state (NEVER commit) ----------------
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+# runtime data: pcaps, loot, reports, cracked hashes, uploads, sqlite db,
+# AI chat logs, runtime settings, the auth log, the admin password hash
+data/
+**/.admin_hash
+
+# ---------------- edit / backup snapshots ----------------
+.bak-*/
+*.bak
+*.bak-*
+*.bak.*
+
+# ---------------- build output & logs ----------------
+build.log
+*.log
+
+# ---------------- python ----------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+spider_env/
+
+# ---------------- editor / OS ----------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

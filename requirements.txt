@@ -1,0 +1,11 @@
+# zedx runtime deps — the dashboard app itself imports ONLY these (all pure-python
+# wheels, no compilation, no dependency backtracking).
+#
+# Everything offensive is a SYSTEM binary the adapters shell out to (aircrack-ng,
+# bettercap, mitmproxy, sherlock, nmap, tcpdump, ...), installed in the Docker image or
+# on the host — NOT via pip. Keeping this list tiny is what makes the image build fast
+# and reliably (an earlier fat list hung pip on mitmproxy's cryptography<37 pin).
+flask>=3.0
+flask-socketio>=5.3
+psutil>=5.9
+esptool

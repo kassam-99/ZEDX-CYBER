@@ -1,0 +1,33 @@
+# zedx — one container, full platform. Runs on the Raspberry Pi.
+#   docker compose up -d --build
+# Reach the dashboard at http://<pi>:5000  (recommended: SSH-tunnel, don't expose on LAN).
+name: zedx
+
+services:
+  zedx:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: zedx:local
+    container_name: zedx
+    restart: unless-stopped
+    # host networking + privileged: required for wireless interface control, monitor mode,
+    # raw 802.11 injection, and reaching the host's Bluetooth/adapters.
+    network_mode: host
+    privileged: true
+    environment:
+      ZEDX_HOST: "0.0.0.0"          # bound on the Pi; front with an SSH tunnel for safety
+      ZEDX_PORT: "5000"
+      ZEDX_SUDO: "false"            # container is root already; adapters don't need sudo
+      ZEDX_REQUIRE_AUTH: "true"
+      ZEDX_USER: "${ZEDX_USER:-admin}"
+      ZEDX_PASSWORD: "${ZEDX_PASSWORD:-zedx}"   # or pin ZEDX_PASS_HASH instead
+      ZEDX_SECRET: "${ZEDX_SECRET:-}"
+    volumes:
+      - ./data:/data                       # pcaps, reports, loot persist here
+      - /var/run/dbus:/var/run/dbus        # host Bluetooth (bluez) access
+      # live-mount source so UI/adapter tweaks apply on `docker compose restart`
+      # (no rebuild needed); Python deps still come from the image.
+      - ./dashboard:/app/dashboard
+      - ./core:/app/core
+      - ./modules:/app/modules
