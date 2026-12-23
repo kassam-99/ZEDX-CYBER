@@ -154,3 +154,8 @@ tunnel — do not expose port 5000 to the public internet.
 ## License
 
 [MIT](LICENSE) — no warranty. Use responsibly and legally. See the authorized-use notice above.
+
+---
+
+Built by **Kassam Dakhlalah** - Robotics & AI Developer, Dubai UAE. 
+Portfolio: **[kassam-dakhlalah.com](https://kassam-dakhlalah.com)** | [CV](https://kassam-dakhlalah.com/assets/Kassam-Dakhlalah-CV.pdf)
