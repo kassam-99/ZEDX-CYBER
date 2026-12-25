@@ -112,6 +112,38 @@ Google Fonts (Orbitron / Share Tech Mono / JetBrains Mono / Rajdhani) · vanilla
 (for WiFi attacks), an RTL-SDR dongle (Radio), a BlueZ-compatible Bluetooth adapter, an ESP32 over
 USB. Recon/OSINT/crack work with none of these.
 
+## Hardware
+
+The reference setup is a Raspberry Pi 5 with up to three USB radios. Any arm64 or amd64 Linux host with Docker works too, and every radio is optional.
+
+![ZEDX Cyber on a Raspberry Pi 5 with the optional USB radios](docs/hardware_setup.png)
+
+### Parts
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="docs/components/raspberry_pi_5.jpg" width="250" alt="Raspberry Pi 5"><br><b>Raspberry Pi 5</b><br>Runs the container</td>
+    <td align="center" valign="top" width="33%"><img src="docs/components/usb_wifi.jpg" width="250" alt="USB Wi-Fi adapter with antenna"><br><b>USB Wi-Fi adapter</b><br>Wi-Fi tab. Needs monitor mode and injection</td>
+    <td align="center" valign="top" width="33%"><img src="docs/components/rtl_sdr.jpg" width="250" alt="RTL-SDR receiver"><br><b>RTL-SDR receiver</b><br>Radio tab: <code>rtl_433</code>, <code>rtl_power</code>, <code>multimon-ng</code></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="docs/components/esp32.jpg" width="250" alt="ESP32 dev board"><br><b>ESP32 dev board</b><br>ESP32 tab: detect, flash, erase, serial monitor</td>
+    <td align="center" valign="top" width="33%"><img src="docs/components/usb_bluetooth.jpg" width="250" alt="USB Bluetooth adapter"><br><b>USB Bluetooth adapter</b><br>Bluetooth tab, if the host has no Bluetooth of its own</td>
+    <td align="center" valign="top" width="33%"><img src="docs/components/hackrf.jpg" width="250" alt="HackRF One"><br><b>HackRF One</b><br>The dashboard detects it, but the image has no SoapySDR driver for it</td>
+  </tr>
+</table>
+
+The photos show the type of part, not this exact build. Credits: [docs/CREDITS.md](docs/CREDITS.md).
+
+### Why a second Wi-Fi card
+
+The card that carries your connection stays protected: the Interface Manager refuses to put it into monitor mode.
+Plug in a second adapter for the Wi-Fi tab. Check that it supports monitor mode with `iw list`.
+
+### Schematic
+
+![Power, network and USB connections of the Raspberry Pi 5](docs/schematic_hardware.svg)
+
 ## Install & run
 
 ```bash
